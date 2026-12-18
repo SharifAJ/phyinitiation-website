@@ -1,8 +1,6 @@
-# Initiation of Physics
+# phyinitiation-website
 
-A Laravel learning site for clear physics explanations, student accounts, practice quizzes and class enquiries.
-
-Physics Initiation website for a client project, built with Laravel and PHP.
+A Physics Initiation website built for a client with Laravel and PHP.
 
 ## Run locally
 
