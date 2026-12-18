@@ -19,6 +19,17 @@
             @error('name')<p class="field-error">{{ $message }}</p>@enderror
             <label>Email address <input type="email" name="email" value="{{ old('email') }}" autocomplete="email" required maxlength="255"></label>
             @error('email')<p class="field-error">{{ $message }}</p>@enderror
+            <label>Phone number <input type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel" required maxlength="32"></label>
+            @error('phone')<p class="field-error">{{ $message }}</p>@enderror
+            <label>Learning level
+                <select name="grade" required>
+                    <option value="">Choose your level</option>
+                    <option value="11" @selected(old('grade') === '11')>Class 11</option>
+                    <option value="12" @selected(old('grade') === '12')>Class 12</option>
+                    <option value="entrance" @selected(old('grade') === 'entrance')>JEE / NEET preparation</option>
+                </select>
+            </label>
+            @error('grade')<p class="field-error">{{ $message }}</p>@enderror
             <label>Password <input type="password" name="password" autocomplete="new-password" required minlength="8"></label>
             @error('password')<p class="field-error">{{ $message }}</p>@enderror
             <label>Confirm password <input type="password" name="password_confirmation" autocomplete="new-password" required minlength="8"></label>

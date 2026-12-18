@@ -6,7 +6,7 @@
     <section class="page-hero section-wrap">
         <div class="eyebrow"><span class="eyebrow-line"></span>We’d love to hear from you</div>
         <h1>Questions are always welcome.</h1>
-        <p>Ask about classes, learning resources or anything physics. Send a note and we’ll be in touch.</p>
+        <p>Ask about classes, learning resources or anything physics. Your message is saved securely so the team can follow up.</p>
     </section>
     <section class="contact-section section-wrap">
         <div class="contact-aside">
@@ -17,14 +17,12 @@
         </div>
         <form class="form-card" action="{{ route('contact.store') }}" method="POST">
             @csrf
-            <div class="form-row">
-                <label>Name <input name="name" value="{{ old('name') }}" autocomplete="name" required maxlength="120"></label>
-                <label>Email <input type="email" name="email" value="{{ old('email') }}" autocomplete="email" required maxlength="255"></label>
-            </div>
+            <label>Name <input name="name" value="{{ old('name') }}" autocomplete="name" required maxlength="120"></label>
             @error('name')<p class="field-error">{{ $message }}</p>@enderror
+            <label>Phone number <input type="tel" name="phone" value="{{ old('phone') }}" autocomplete="tel" required maxlength="32"></label>
+            @error('phone')<p class="field-error">{{ $message }}</p>@enderror
+            <label>Email address <input type="email" name="email" value="{{ old('email') }}" autocomplete="email" maxlength="255"></label>
             @error('email')<p class="field-error">{{ $message }}</p>@enderror
-            <label>Subject <input name="subject" value="{{ old('subject') }}" required maxlength="160"></label>
-            @error('subject')<p class="field-error">{{ $message }}</p>@enderror
             <label>Your message <textarea name="message" rows="5" required maxlength="3000">{{ old('message') }}</textarea></label>
             @error('message')<p class="field-error">{{ $message }}</p>@enderror
             <button class="button button-dark" type="submit">Send your message <span aria-hidden="true">↗</span></button>

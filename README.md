@@ -1,37 +1,63 @@
-# phyinitiation-website
+# Initiation of Physics
 
-A Physics Initiation website built for a client with Laravel and PHP.
+A Laravel learning website for senior-secondary physics students, based on the supplied screen designs.
 
 ## Run locally
 
-Requirements: PHP 8.3+ with the OpenSSL, cURL, Fileinfo, Mbstring and SQLite PDO extensions, plus Composer.
+Requirements: PHP 8.3+ with OpenSSL, cURL, Fileinfo, Mbstring and SQLite PDO extensions, Composer, and Node.js/npm if you want to build frontend assets.
 
 ```powershell
 composer install
 Copy-Item .env.example .env
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed
 php artisan serve
 ```
 
-Open `http://127.0.0.1:8000`. The app uses SQLite by default.
+Open `http://127.0.0.1:8000`. SQLite is the local default. The seeded content includes four detailed study notes, four lesson guides, three timed quizzes with 20 questions and explanations, three blog articles and nine original physics diagrams.
 
-## What is included
+## Features
 
-- Responsive home, about, notes, classes, gallery, blog and contact pages.
-- Student registration, login and a private learning dashboard.
-- A timed, five-question foundations quiz with saved scores and answer explanations.
-- A contact form that stores enquiries in the database.
+- Public home, about, notes, recorded-class guides, gallery, blog and contact pages.
+- Student registration with learning level, login and private quiz history.
+- Timed quizzes scored on the server, with saved responses and answer explanations.
+- Notes are readable without an account; PDF downloads require a student login.
+- Admin pages for creating and removing notes, classes, quizzes, questions, blog posts and gallery images; admins can review enquiries and manage student accounts.
+- Configurable academy and teacher details via the `ACADEMY_*`, `TEACHER_*`, `CONTACT_*`, `CLASS_TIMES` and `GOOGLE_MAPS_URL` environment variables.
 
-The notes, classes and gallery currently use starter copy. Add the approved course materials, schedules, images and contact details before publishing those sections as final content.
+To grant admin access, first register the account, then run `php artisan admin:promote name@example.com` and confirm the prompt. Never add a default admin password to source control.
 
-## Deploy to Render
+## Deploy from GitHub to Railway
 
-The repository includes a Dockerfile and `render.yaml` Blueprint. The Blueprint creates a web service and a PostgreSQL database; the database uses Render's `basic-256mb` plan, which may incur a charge. Review the plan and pricing in Render before creating the services.
+1. In Railway, create a project from the GitHub repository and deploy the Laravel service using the included `Dockerfile`.
+2. Add a PostgreSQL service to the project. Set these variables on the Laravel service, referencing the database service named `initiation-of-physics-db` (replace that name if Railway assigned another one):
 
-1. Push this project to a GitHub repository.
-2. In Render, choose **New > Blueprint**, connect the GitHub repository and apply `render.yaml`.
-3. Set the generated web service's `APP_URL` to its public `https://...onrender.com` address.
-4. Wait for the Docker build and health check at `/up` to complete.
+   ```text
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://your-public-domain
+   APP_KEY=<generate with php artisan key:generate --show; keep it private>
+   DB_CONNECTION=pgsql
+   DB_HOST=${{initiation-of-physics-db.PGHOST}}
+   DB_PORT=${{initiation-of-physics-db.PGPORT}}
+   DB_DATABASE=${{initiation-of-physics-db.PGDATABASE}}
+   DB_USERNAME=${{initiation-of-physics-db.PGUSER}}
+   DB_PASSWORD=${{initiation-of-physics-db.PGPASSWORD}}
+   ```
 
-Render account authorization and the GitHub repository connection are completed in your own accounts. Keep `.env` and production secrets out of GitHub; Render generates `APP_KEY` and injects the database credentials.
+   Use Railway's service-variable reference picker if the database service has a different name. The host must resolve to the PostgreSQL service's `PGHOST`, not be left empty. The container runs migrations on startup.
+3. Generate a public domain for the Laravel service and set `APP_URL` to that HTTPS address. Add the academy and teacher environment values before publishing; do not invent teacher credentials, contact details, class times, or a map location.
+4. On the first deployment, open the Laravel service shell and run:
+
+   ```sh
+   php artisan db:seed --class=PhysicsContentSeeder
+   ```
+
+   Register the intended administrator account on the website, then use the service shell to run `php artisan admin:promote name@example.com` and confirm the prompt.
+5. Add a Railway volume mounted at `/var/www/html/storage/app` if admins will upload PDFs, article covers or gallery images. Without persistent storage, uploaded files can be lost when the service is replaced. YouTube lesson recordings are managed by adding their URLs from the admin panel.
+
+Keep `.env`, `APP_KEY`, database credentials and uploaded files out of GitHub. Do not use the example contact details as real contact information. Add the academy's approved teacher profile, contact information and recording links before calling the site fully ready for public launch.
+
+## Render
+
+The repository also retains its Render Blueprint and Docker configuration. Review the selected database and web-service plans and pricing before deploying there.
