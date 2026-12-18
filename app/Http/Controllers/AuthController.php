@@ -21,6 +21,8 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['required', 'string', 'max:32'],
+            'grade' => ['required', 'in:11,12,entrance'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
@@ -57,10 +59,10 @@ class AuthController extends Controller
     public function dashboard(): View
     {
         $attempts = QuizAttempt::query()
+            ->with('quiz')
             ->where('user_id', Auth::id())
             ->latest()
-            ->take(5)
-            ->get();
+            ->paginate(10);
 
         return view('dashboard', compact('attempts'));
     }

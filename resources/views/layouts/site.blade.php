@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f8f7f2">
+    <meta name="theme-color" content="#17163b">
     <meta name="description" content="@yield('description', 'Clear explanations, useful practice and a more intuitive way to learn physics.')">
     <title>@yield('title', 'Initiation of Physics') — Initiation of Physics</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,15 +25,26 @@
             </button>
             <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
                 <a href="{{ route('home') }}" @class(['active' => request()->routeIs('home')])>Home</a>
-                <a href="{{ route('pages.show', 'about') }}" @class(['active' => request()->route('page') === 'about'])>About</a>
-                <a href="{{ route('pages.show', 'notes') }}" @class(['active' => request()->route('page') === 'notes'])>Notes</a>
-                <a href="{{ route('pages.show', 'classes') }}" @class(['active' => request()->route('page') === 'classes'])>Classes</a>
-                <a href="{{ route('quizzes.index') }}" @class(['active' => request()->routeIs('quizzes.*')])>Quiz</a>
-                <a href="{{ route('pages.show', 'blog') }}" @class(['active' => request()->route('page') === 'blog'])>Blog</a>
+                <a href="{{ route('about') }}" @class(['active' => request()->routeIs('about')])>About</a>
+                <a href="{{ route('notes.index') }}" @class(['active' => request()->routeIs('notes.*')])>Notes</a>
+                <a href="{{ route('classes.index') }}" @class(['active' => request()->routeIs('classes.*')])>Classes</a>
+                <a href="{{ route('quizzes.index') }}" @class(['active' => request()->routeIs('quizzes.*')])>Quizzes</a>
+                <a href="{{ route('blog.index') }}" @class(['active' => request()->routeIs('blog.*')])>Blog</a>
                 <a href="{{ route('contact') }}" @class(['active' => request()->routeIs('contact*')])>Contact</a>
+                @auth
+                    <a class="mobile-nav-link" href="{{ route('dashboard') }}">My learning</a>
+                    @if (auth()->user()->is_admin)
+                        <a class="mobile-nav-link" href="{{ route('admin.dashboard') }}">Admin dashboard</a>
+                    @endif
+                @else
+                    <a class="mobile-nav-link" href="{{ route('login') }}">Log in</a>
+                @endauth
             </nav>
             <div class="header-actions">
                 @auth
+                    @if (auth()->user()->is_admin)
+                        <a class="login-link" href="{{ route('admin.dashboard') }}">Admin</a>
+                    @endif
                     <a class="login-link" href="{{ route('dashboard') }}">My learning</a>
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
@@ -65,14 +76,14 @@
             </div>
             <div class="footer-links">
                 <span class="footer-heading">Explore</span>
-                <a href="{{ route('pages.show', 'notes') }}">Study notes</a>
-                <a href="{{ route('pages.show', 'classes') }}">Classes</a>
+                <a href="{{ route('notes.index') }}">Study notes</a>
+                <a href="{{ route('classes.index') }}">Classes</a>
                 <a href="{{ route('quizzes.index') }}">Quizzes</a>
             </div>
             <div class="footer-links">
                 <span class="footer-heading">Get in touch</span>
-                <a href="{{ route('pages.show', 'about') }}">About us</a>
-                <a href="{{ route('pages.show', 'blog') }}">From the notebook</a>
+                <a href="{{ route('about') }}">About us</a>
+                <a href="{{ route('blog.index') }}">From the notebook</a>
                 <a href="{{ route('contact') }}">Contact</a>
             </div>
             <div class="footer-note">

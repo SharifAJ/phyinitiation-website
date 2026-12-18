@@ -2,97 +2,106 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PhysicsQuiz;
 use App\Models\QuizAttempt;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class QuizController extends Controller
 {
-    private const DURATION_SECONDS = 600;
-
     private const SUBMISSION_GRACE_SECONDS = 5;
-
-    private const QUESTIONS = [
-        [
-            'question' => 'A cyclist travels 120 metres in 20 seconds. What is their average speed?',
-            'choices' => ['4 m/s', '6 m/s', '20 m/s', '2 m/s'],
-            'answer' => 1,
-            'explanation' => 'Average speed is distance divided by time: 120 ÷ 20 = 6 m/s.',
-        ],
-        [
-            'question' => 'Which quantity is measured in newtons?',
-            'choices' => ['Energy', 'Power', 'Force', 'Pressure'],
-            'answer' => 2,
-            'explanation' => 'The newton (N) is the SI unit of force.',
-        ],
-        [
-            'question' => 'A 2 kg object accelerates at 3 m/s². What is the resultant force?',
-            'choices' => ['1.5 N', '5 N', '6 N', '9 N'],
-            'answer' => 2,
-            'explanation' => 'Newton’s second law gives F = ma = 2 × 3 = 6 N.',
-        ],
-        [
-            'question' => 'What happens to the frequency of a wave when its speed and wavelength stay constant?',
-            'choices' => ['It increases', 'It decreases', 'It stays the same', 'It becomes zero'],
-            'answer' => 2,
-            'explanation' => 'Wave speed is v = fλ. If v and λ are unchanged, f is unchanged.',
-        ],
-        [
-            'question' => 'In a series circuit, which quantity is the same through every component?',
-            'choices' => ['Current', 'Potential difference', 'Resistance', 'Power'],
-            'answer' => 0,
-            'explanation' => 'A series circuit has a single path, so the current is the same throughout.',
-        ],
-    ];
 
     public function index(): View
     {
-        return view('quizzes.index', ['questionCount' => count(self::QUESTIONS)]);
+        $quizzes = PhysicsQuiz::query()
+            ->where('is_published', true)
+            ->withCount('questions')
+            ->orderBy('grade')
+            ->orderBy('title')
+            ->get();
+
+        $attempts = auth()->check()
+            ? auth()->user()->quizAttempts()->with('quiz')->latest()->take(10)->get()
+            : collect();
+
+        return view('quizzes.index', compact('quizzes', 'attempts'));
     }
 
-    public function show(): View
+    public function show(PhysicsQuiz $quiz): View
     {
-        request()->session()->put('physics_quiz_started_at', now()->timestamp);
+        abort_unless($quiz->is_published, 404);
 
-        $questions = array_map(
-            fn (array $question): array => [
-                'question' => $question['question'],
-                'choices' => $question['choices'],
-            ],
-            self::QUESTIONS,
+        $questions = $quiz->questions()->get();
+        abort_if($questions->isEmpty(), 404);
+
+        $startedAt = now()->timestamp;
+        request()->session()->put('active_physics_quiz', [
+            'quiz_id' => $quiz->id,
+            'started_at' => $startedAt,
+        ]);
+
+        return view('quizzes.show', [
+            'quiz' => $quiz,
+            'questions' => $questions->map(fn ($question) => [
+                'id' => $question->id,
+                'prompt' => $question->prompt,
+                'options' => $question->options,
+            ]),
+            'startedAt' => $startedAt,
+        ]);
+    }
+
+    public function submit(Request $request, PhysicsQuiz $quiz): RedirectResponse
+    {
+        abort_unless($quiz->is_published, 404);
+
+        $activeQuiz = $request->session()->get('active_physics_quiz');
+        abort_unless(
+            is_array($activeQuiz)
+                && ($activeQuiz['quiz_id'] ?? null) === $quiz->id
+                && is_int($activeQuiz['started_at'] ?? null)
+                && $activeQuiz['started_at'] <= now()->timestamp,
+            419,
+            'This quiz session has expired. Please start the quiz again.',
         );
-
-        return view('quizzes.show', compact('questions'));
-    }
-
-    public function submit(Request $request): RedirectResponse
-    {
-        $startedAt = $request->session()->pull('physics_quiz_started_at');
-        $now = now()->timestamp;
-        abort_if(! is_int($startedAt) || $startedAt > $now, 419, 'This quiz session has expired. Please start again.');
 
         $validated = $request->validate([
             'answers' => ['nullable', 'array'],
             'answers.*' => ['nullable', 'integer', 'between:0,3'],
         ]);
+        $request->session()->forget('active_physics_quiz');
 
-        $expired = $now - $startedAt > self::DURATION_SECONDS + self::SUBMISSION_GRACE_SECONDS;
-        $answers = $expired ? [] : ($validated['answers'] ?? []);
+        $questions = $quiz->questions()->get();
+        $elapsed = now()->timestamp - $activeQuiz['started_at'];
+        $expired = $elapsed > ($quiz->duration_minutes * 60) + self::SUBMISSION_GRACE_SECONDS;
+        $submittedAnswers = $expired ? [] : ($validated['answers'] ?? []);
+        $answers = [];
         $score = 0;
 
-        foreach (self::QUESTIONS as $index => $question) {
-            if (isset($answers[$index]) && (int) $answers[$index] === $question['answer']) {
+        foreach ($questions as $question) {
+            $selected = $submittedAnswers[$question->id] ?? null;
+
+            if ($selected === null) {
+                continue;
+            }
+
+            $answers[$question->id] = (int) $selected;
+
+            if ((int) $selected === $question->correct_option) {
                 $score++;
             }
         }
 
         $attempt = QuizAttempt::create([
-            'user_id' => Auth::id(),
+            'user_id' => $request->user()->id,
+            'physics_quiz_id' => $quiz->id,
             'score' => $score,
-            'total_questions' => count(self::QUESTIONS),
+            'total_questions' => $questions->count(),
             'completed_at' => now(),
+            'started_at' => now()->setTimestamp($activeQuiz['started_at']),
+            'duration_seconds' => $elapsed,
+            'answers' => $answers,
         ]);
 
         return redirect()->route('quizzes.result', $attempt);
@@ -100,18 +109,22 @@ class QuizController extends Controller
 
     public function result(QuizAttempt $attempt): View
     {
-        abort_unless($attempt->user_id === Auth::id(), 403);
+        abort_unless($attempt->user_id === auth()->id(), 403);
+        abort_if($attempt->quiz === null, 404);
 
-        $review = array_map(
-            fn (array $question, int $index): array => [
-                'question' => $question['question'],
-                'correct_answer' => $question['choices'][$question['answer']],
-                'explanation' => $question['explanation'],
-            ],
-            self::QUESTIONS,
-            array_keys(self::QUESTIONS),
-        );
+        $questions = $attempt->quiz->questions;
+        $review = $questions->map(fn ($question) => [
+            'prompt' => $question->prompt,
+            'options' => $question->options,
+            'selected_option' => $attempt->answers[$question->id] ?? null,
+            'correct_option' => $question->correct_option,
+            'explanation' => $question->explanation,
+        ]);
 
-        return view('quizzes.result', compact('attempt', 'review'));
+        return view('quizzes.result', [
+            'attempt' => $attempt,
+            'quiz' => $attempt->quiz,
+            'review' => $review,
+        ]);
     }
 }
